@@ -1,0 +1,6 @@
+{
+  "name": "Wuiz Event",
+  "description": "Plateforme SaaS événementielle professionnelle Wuiz Event avec landing page B2B marketing, portail web organisateur, gestion des cadres photo viraux, collecte de leads et API REST pour application mobile native.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

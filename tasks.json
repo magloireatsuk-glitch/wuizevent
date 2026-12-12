@@ -1,0 +1,110 @@
+{
+  "project": "Wuiz Event (J'y serai !)",
+  "version": "2.0.0",
+  "workflow_rule": "Traiter une tâche à la fois en TDD, passer 'passes' à true après vérification (tsc + tests), puis exécuter /clear.",
+  "tasks": [
+    {
+      "id": "SEC-01",
+      "category": "security",
+      "title": "Activer le mode strict API Key & JWT en production",
+      "description": "Forcer ENFORCE_STRICT_API_KEY='true' par défaut hors développement local et vérifier l'expiration/signature JWT sur toutes les routes organisateur et admin dans server.ts et api/index.ts.",
+      "files": [
+        "server.ts",
+        "api/index.ts",
+        ".env.example"
+      ],
+      "acceptance_criteria": [
+        "Toute requête sans JWT valide ou sans WUIZ_API_KEY sur /api/organizer/* et /api/admin/* retourne HTTP 401.",
+        "Les secrets par défaut de développement déclenchent une erreur explicite si NODE_ENV === 'production'."
+      ],
+      "passes": true,
+      "notes": "Terminé. Déviation volontaire : la « clé API publique » est supprimée (elle était embarquée dans le bundle donc non secrète et donnait un accès admin). Authentification = jeton Supabase vérifié côté serveur ; routes sous /api/organizer/* et /api/admin/*. Config production validée au démarrage (server/config.ts)."
+    },
+    {
+      "id": "SEC-02",
+      "category": "multi-tenant",
+      "title": "Durcir la politique RLS de recherche d'événements privés par code",
+      "description": "Remplacer la policy SELECT ouverte sur is_private = TRUE dans src/lib/schema.sql par une fonction RPC SECURITY DEFINER get_event_by_exact_code(p_code VARCHAR) afin d'empêcher l'énumération des événements privés via l'API Supabase.",
+      "files": [
+        "src/lib/schema.sql",
+        "src/lib/supabase.ts",
+        "src/lib/api.ts"
+      ],
+      "acceptance_criteria": [
+        "Une requête SELECT directe sur la table events ne retourne jamais les lignes où is_private = TRUE.",
+        "L'appel RPC avec le code exact à 6 caractères retourne uniquement l'événement correspondant."
+      ],
+      "passes": true,
+      "notes": "Terminé. Les événements privés ne sont joignables que par code exact (API) ; plus aucune policy `anon` dans schema.sql (RLS deny-by-default)."
+    },
+    {
+      "id": "SEC-03",
+      "category": "multi-tenant",
+      "title": "Vérification serveur des quotas de téléchargement et du statut compte",
+      "description": "Bloquer la création d'événements et l'incrémentation des téléchargements si organizer.status !== 'active' ou used_downloads >= download_quota dans server.ts et api/index.ts.",
+      "files": [
+        "server.ts",
+        "api/index.ts",
+        "src/lib/schema.sql"
+      ],
+      "acceptance_criteria": [
+        "Un compte 'pending' ou 'rejected' reçoit HTTP 403 sur les mutations.",
+        "Un organisateur ayant atteint son download_quota reçoit HTTP 402/429."
+      ],
+      "passes": true,
+      "notes": "Terminé. Statut + quota vérifiés par RPC SQL atomique consume_download() (verrou FOR UPDATE) et par l'API."
+    },
+    {
+      "id": "ARCH-01",
+      "category": "clean-code",
+      "title": "Factoriser la logique API partagée entre server.ts et api/index.ts",
+      "description": "Extraire les contrôleurs, middlewares d'authentification et validateurs d'entrées dans un module partagé pour éliminer la duplication entre le serveur Express local et les fonctions Vercel.",
+      "files": [
+        "server.ts",
+        "api/index.ts",
+        "api/src/server.ts"
+      ],
+      "acceptance_criteria": [
+        "Zéro divergence de comportement ou de validation entre server.ts et api/index.ts.",
+        "npm run lint et npm run build passent sans avertissement."
+      ],
+      "passes": true,
+      "notes": "Terminé. Une seule app : server/app.ts, montée par server.ts et api/index.ts. Dépôt abstrait (Supabase / mémoire)."
+    },
+    {
+      "id": "FEAT-01",
+      "category": "rgpd-leads",
+      "title": "Validation stricte et export CSV sécurisé des leads participants",
+      "description": "Valider le format email/téléphone et le consentement opt_in côté serveur avant insertion dans participant_leads, et restreindre l'export des leads aux seuls événements de l'organisateur authentifié.",
+      "files": [
+        "server.ts",
+        "api/index.ts",
+        "src/components/OrganizerWebPortal.tsx"
+      ],
+      "acceptance_criteria": [
+        "Un organisateur A ne peut jamais exporter les leads d'un événement appartenant à un organisateur B (test cross-tenant).",
+        "Les payloads malformés retournent HTTP 422."
+      ],
+      "passes": true,
+      "notes": "Terminé. Validation 422, opt_in obligatoire, export CSV serveur neutralisant les formules."
+    },
+    {
+      "id": "FEAT-02",
+      "category": "logistics",
+      "title": "Workflow complet des commandes d'impression physique (Europe & USA)",
+      "description": "Valider physical_print_partner_enabled côté serveur lors de la création d'une commande dans physical_print_orders et sécuriser les transitions de statut (pending -> in_production -> shipped -> delivered) côté Super Admin.",
+      "files": [
+        "server.ts",
+        "api/index.ts",
+        "src/components/PhysicalPrintPartnersModal.tsx",
+        "src/components/SuperAdminVault.tsx"
+      ],
+      "acceptance_criteria": [
+        "Un organisateur dont physical_print_partner_enabled est false reçoit HTTP 403.",
+        "Seul un compte role === 'admin' peut changer le statut d'une commande."
+      ],
+      "passes": true,
+      "notes": "Terminé. Partenaire vérifié côté serveur ; transitions de statut strictes réservées à l'admin."
+    }
+  ]
+}

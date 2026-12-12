@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noUnusedLocals": true,
+    "noImplicitReturns": true,
+    "types": ["node"]
+  },
+  "include": ["server", "tests", "api", "server.ts", "vitest.config.ts", "scripts", "src/types.ts"],
+  "exclude": ["node_modules", "dist"]
+}
